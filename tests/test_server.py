@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -145,3 +146,45 @@ def test_prepare_file_uses_current_content(server, home):
     second = call(server, "prepare_file", {"path": str(original)})
     assert second["path"] != first["path"]
     assert Path(second["path"]).read_text() == "Amended federal tax return 2023."
+
+
+@pytest.fixture
+def small_limit_server(home, make_cfg, db, embedder, captioner):
+    """A server whose size limits are about 1 KB, with one small file indexed."""
+    from filesonar.indexer import Indexer
+
+    cfg = make_cfg(index={"max_file_size_mb": 0.001}, outbox_max_mb=0.001)
+    note = write(home / "note.txt", "A short note about the garden.")
+    Indexer(cfg, db, embedder, captioner).run()
+    return build_server(cfg, db, embedder), cfg, note
+
+
+def outbox_files(cfg):
+    return [p for p in cfg.outbox_dir.rglob("*") if p.is_file()] if cfg.outbox_dir.exists() else []
+
+
+def test_prepare_file_rejects_a_file_that_grew_after_indexing(small_limit_server):
+    server, cfg, note = small_limit_server
+    note.write_text("grown " * 2000)
+    assert "too large" in call_error(server, "prepare_file", {"path": str(note)})
+    assert outbox_files(cfg) == []
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root can read any file"
+)
+def test_prepare_file_reports_an_unreadable_file(small_limit_server):
+    server, cfg, note = small_limit_server
+    note.chmod(0o000)
+    try:
+        assert "cannot read that file" in call_error(server, "prepare_file", {"path": str(note)})
+    finally:
+        note.chmod(0o600)
+    assert outbox_files(cfg) == []
+
+
+def test_prepare_file_reports_an_unwritable_outbox(small_limit_server):
+    server, cfg, note = small_limit_server
+    cfg.outbox_dir.write_text("not a folder")
+    assert "cannot prepare the copy" in call_error(server, "prepare_file", {"path": str(note)})
+    assert cfg.outbox_dir.is_file()

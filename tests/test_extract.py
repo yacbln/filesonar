@@ -506,13 +506,14 @@ def test_heic_missing_decoder_is_skipped(home, indexer, db, monkeypatch, caplog)
     import sys
 
     monkeypatch.setitem(sys.modules, "pillow_heif", None)
-    paths = [home / "one.HEIC", home / "two.heic"]
+    paths = [home / "one.HEIC", home / "two.heif"]
     for path in paths:
         path.touch()
     assert indexer.run().failed == 0
     assert indexer.update_paths(paths).failed == 0
     assert db.all_paths() == []
-    assert caplog.messages.count("HEIC files skipped; install filesonar[heic]") == 1
+    hint = "HEIC files skipped; install filesonar[heic] (then restart filesonar watch)"
+    assert caplog.messages.count(hint) == 1
 
 
 def test_corrupt_heic_is_unreadable(tmp_path):

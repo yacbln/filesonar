@@ -57,7 +57,18 @@ TEXT_EXTENSIONS = {
     ".htm",
     ".tex",
 }
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".heic"}
+HEIF_EXTENSIONS = {".heic", ".heif"}
+IMAGE_EXTENSIONS = {
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ".gif",
+    ".bmp",
+    ".tif",
+    ".tiff",
+    *HEIF_EXTENSIONS,
+}
 PDF_EXTENSIONS = {".pdf"}
 DOCX_EXTENSIONS = {".docx"}
 # ZIP-based formats read by office.py: slides, spreadsheets, OpenDocument, books.
@@ -117,7 +128,7 @@ def heic_available() -> bool:
 
 @cache
 def _warn_missing_heic() -> None:
-    log.warning("HEIC files skipped; install filesonar[heic]")
+    log.warning("HEIC files skipped; install filesonar[heic] (then restart filesonar watch)")
 
 
 def kind_for(path: Path) -> str | None:
@@ -132,7 +143,7 @@ def kind_for(path: Path) -> str | None:
     ):
         return "document"
     if ext in IMAGE_EXTENSIONS:
-        if ext == ".heic" and not heic_available():
+        if ext in HEIF_EXTENSIONS and not heic_available():
             _warn_missing_heic()
             return None
         return "image"

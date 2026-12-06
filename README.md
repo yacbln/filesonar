@@ -43,7 +43,7 @@ Optionally, it can also index your [Google Drive](#google-drive) and hand out a 
 | Saved e-mail (`.eml`, `.mbox`) | Subject, sender, recipients, date, attachment names and the message text (HTML mail is read as text; nothing is downloaded); each message of a mailbox is its own section, so results point to the right one. Only the beginning of a long mailbox is indexed, and a mailbox larger than `max_file_size_mb` is skipped |
 | Videos (`.mp4`, `.mov`, `.mkv`, `.webm`, …) | What is said (speech recognition on this computer, with time marks), what it sounds like, what is shown (a few frames described by the vision model), duration, resolution and recording date |
 | Audio (`.mp3`, `.m4a`, `.wav`, `.ogg`/`.opus` voice notes, …) | What is said, and what it sounds like (rain, applause, a dog barking, piano: 527 everyday sounds, recognised on this computer); music is also found by its title, artist and album rather than by misheard "lyrics" |
-| Images (`.jpg`, `.png`, `.webp`, `.gif`, `.bmp`, `.tiff`, `.heic`*) | A local vision model describes what the picture shows; OCR reads any text (receipts, screenshots, slides); date and camera from EXIF |
+| Images (`.jpg`, `.png`, `.webp`, `.gif`, `.bmp`, `.tiff`, `.heic`/`.heif`*) | A local vision model describes what the picture shows; OCR reads any text (receipts, screenshots, slides); date and camera from EXIF |
 | Web pages (`.html`) | What a reader sees: no markup, scripts or styles |
 | Text (`.txt`, `.md`, `.csv`, `.json`, …) | As is |
 

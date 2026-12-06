@@ -3,13 +3,15 @@ import os
 import stat
 import threading
 import time
+from contextlib import contextmanager
 
+import httpx
 import pytest
 from conftest import FakeCaptioner, FakeEmbedder, write
 
 from filesonar import cli
 from filesonar.db import Database
-from filesonar.indexer import Indexer
+from filesonar.indexer import Indexer, IndexReport
 from filesonar.watcher import watch
 
 
@@ -92,6 +94,63 @@ def test_watcher_picks_up_changes(home, cfg, db):
         thread.join(timeout=10)
         reader.close()
     assert not thread.is_alive()
+
+
+class _FakeDrive:
+    def __init__(self, local, fail=False):
+        self.local = local
+        self.fail = fail
+        self.calls = []
+
+    def sync(self, full):
+        self.calls.append(full)
+        if self.fail:
+            raise httpx.ConnectError("network down")
+        return IndexReport()
+
+
+@contextmanager
+def _running_watcher(indexer, **kwargs):
+    stop = threading.Event()
+    thread = threading.Thread(target=watch, args=(indexer,), kwargs={**kwargs, "stop": stop})
+    thread.start()
+    try:
+        yield thread
+    finally:
+        stop.set()
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+
+
+def test_watcher_polls_drive_and_runs_full_scan(indexer):
+    drive = _FakeDrive(indexer)
+    with _running_watcher(indexer, drive=drive, full_scan_hours=1 / 3600, drive_poll_minutes=0.01):
+        _wait(lambda: True in drive.calls, timeout=5)
+    assert drive.calls[0] is False
+    assert True in drive.calls
+
+
+def test_watcher_survives_drive_sync_error(home, cfg, db, caplog):
+    indexer = Indexer(cfg, db, FakeEmbedder())
+    drive = _FakeDrive(indexer, fail=True)
+    reader = Database(cfg.db_path)
+    try:
+        with _running_watcher(indexer, drive=drive, quiet_seconds=0.1) as thread:
+            _wait(lambda: "Google Drive sync failed: network down" in caplog.text, timeout=5)
+            f = write(home / "after-error.txt", "local file after network error")
+            _wait(lambda: reader.get_file(str(f)) is not None, timeout=5)
+            assert thread.is_alive()
+    finally:
+        reader.close()
+
+
+def test_watcher_logs_missing_folder(tmp_path, make_cfg, db, caplog):
+    missing = tmp_path / "missing"
+    cfg = make_cfg(roots=[str(missing)])
+    indexer = Indexer(cfg, db, FakeEmbedder())
+    with _running_watcher(indexer) as thread:
+        _wait(lambda: f"not watching missing folder {missing}" in caplog.text, timeout=5)
+        assert thread.is_alive()
 
 
 def _wait(condition, timeout=20.0):

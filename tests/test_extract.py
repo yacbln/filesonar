@@ -403,7 +403,9 @@ def test_heic_missing_decoder_is_skipped(home, indexer, db, monkeypatch, caplog)
     assert indexer.run().failed == 0
     assert indexer.update_paths(paths).failed == 0
     assert db.all_paths() == []
-    hint = "HEIC files skipped; install filesonar[heic] (then restart filesonar watch)"
+    hint = (
+        "HEIC files skipped; run: pipx inject filesonar pillow-heif (then restart filesonar watch)"
+    )
     assert caplog.messages.count(hint) == 1
 
 

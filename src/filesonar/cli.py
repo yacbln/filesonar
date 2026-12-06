@@ -126,7 +126,8 @@ def cmd_doctor(cfg: Config) -> int:
             f"warning:     {name} is only {vram * 100 // size}% in GPU memory and will be "
             f"slow; free GPU memory, then run: ollama stop {name}"
         )
-    print(f"heic:        {'ok' if heic_available() else 'missing (install filesonar[heic])'}")
+    heic = "ok" if heic_available() else "missing (run: pipx inject filesonar pillow-heif)"
+    print(f"heic:        {heic}")
     print(f"tesseract:   {'ok' if tesseract_available() else 'missing (no OCR)'}")
     from . import media
 

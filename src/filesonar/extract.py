@@ -131,7 +131,8 @@ def heic_available() -> bool:
 @cache
 def _warn_missing_heic() -> None:
     log.warning(
-        "HEIC files skipped; run: pipx inject filesonar pillow-heif (then restart filesonar watch)"
+        "HEIC files skipped; run: pipx inject filesonar pillow-heif, then run filesonar again "
+        "(restart filesonar watch if it is running)"
     )
 
 

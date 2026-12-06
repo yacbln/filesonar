@@ -128,7 +128,7 @@ To install the latest code from GitHub instead: `pipx install git+https://github
 ```bash
 filesonar search "lease agreement for the apartment"
 filesonar status        # how much is indexed
-filesonar doctor        # checks Ollama, the models, Tesseract and Drive
+filesonar doctor        # checks Ollama, the models, Tesseract, Drive and the HEIC decoder
 ```
 
 Useful search options: `--kind pdf|document|image|text`, `--folder ~/Documents/taxes`, `--after 2024-01-01`, `--before 2024-12-31`, `--source local|drive`, `--json`.

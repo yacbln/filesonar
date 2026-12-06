@@ -412,7 +412,10 @@ def test_heic_missing_decoder_is_skipped(home, indexer, db, monkeypatch, caplog)
 
 def test_corrupt_heic_is_unreadable(tmp_path):
     pytest.importorskip("pillow_heif")
-    p = tmp_path / "broken.heic"
-    p.write_bytes(b"not a photo")
+    p = photo(tmp_path / "broken.heic")
+    data = p.read_bytes()
+    # Keep only the ftyp box: the HEIF plugin claims the file, then cannot decode it.
+    # (A half-cut file still decodes, since extract loads truncated images on purpose.)
+    p.write_bytes(data[: int.from_bytes(data[:4], "big")])
     with pytest.raises(ExtractionError, match="unreadable image"):
         extract(p, IX)

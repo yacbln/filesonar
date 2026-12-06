@@ -370,3 +370,52 @@ def test_ipynb_found_by_markdown_and_code_words(home, indexer, db, embedder):
     code_hits = searcher.search("estimate_meltwater_flux")
     assert md_hits and md_hits[0].path.endswith("climate.ipynb")
     assert code_hits and code_hits[0].path.endswith("climate.ipynb")
+
+
+def test_heic_caption_and_exif(tmp_path, monkeypatch):
+    p = photo(tmp_path / "phone.heic", {ExifTags.Base.DateTime: "2024:05:06 12:34:56"})
+    import pillow_heif
+
+    registrations = []
+    register = pillow_heif.register_heif_opener
+
+    def record_registration():
+        registrations.append(True)
+        register()
+
+    monkeypatch.setattr(pillow_heif, "register_heif_opener", record_registration)
+    cap = FakeCaptioner("a phone photo")
+    assert kind_for(p) == "image"
+    out = extract(p, IndexConfig(ocr=False), cap)
+    assert registrations == [True]
+    assert out.captioned and cap.calls == 1
+    assert "a phone photo" in full_text(out)
+    assert "2024-05-06" in out.details
+
+
+def test_heic_missing_decoder_is_skipped(home, indexer, db, monkeypatch, caplog):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "pillow_heif", None)
+    paths = [home / "one.HEIC", home / "two.heif"]
+    for path in paths:
+        path.touch()
+    assert indexer.run().failed == 0
+    assert indexer.update_paths(paths).failed == 0
+    assert db.all_paths() == []
+    hint = (
+        "HEIC files skipped; run: pipx inject filesonar pillow-heif, then run filesonar again "
+        "(restart filesonar watch if it is running)"
+    )
+    assert caplog.messages.count(hint) == 1
+
+
+def test_corrupt_heic_is_unreadable(tmp_path):
+    pytest.importorskip("pillow_heif")
+    p = photo(tmp_path / "broken.heic")
+    data = p.read_bytes()
+    # Keep only the ftyp box: the HEIF plugin claims the file, then cannot decode it.
+    # (A half-cut file still decodes, since extract loads truncated images on purpose.)
+    p.write_bytes(data[: int.from_bytes(data[:4], "big")])
+    with pytest.raises(ExtractionError, match="unreadable image"):
+        extract(p, IX)

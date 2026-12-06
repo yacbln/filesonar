@@ -42,9 +42,11 @@ Optionally, it can also index your [Google Drive](#google-drive) and hand out a 
 | Jupyter notebooks (`.ipynb`) | Markdown and code cells in order (plus short text outputs; image and oversized outputs are skipped) |
 | Videos (`.mp4`, `.mov`, `.mkv`, `.webm`, …) | What is said (speech recognition on this computer, with time marks), what it sounds like, what is shown (a few frames described by the vision model), duration, resolution and recording date |
 | Audio (`.mp3`, `.m4a`, `.wav`, `.ogg`/`.opus` voice notes, …) | What is said, and what it sounds like (rain, applause, a dog barking, piano: 527 everyday sounds, recognised on this computer); music is also found by its title, artist and album rather than by misheard "lyrics" |
-| Images (`.jpg`, `.png`, `.webp`, `.gif`, `.bmp`, `.tiff`) | A local vision model describes what the picture shows; OCR reads any text (receipts, screenshots, slides); date and camera from EXIF |
+| Images (`.jpg`, `.png`, `.webp`, `.gif`, `.bmp`, `.tiff`, `.heic`/`.heif`*) | A local vision model describes what the picture shows; OCR reads any text (receipts, screenshots, slides); date and camera from EXIF |
 | Web pages (`.html`) | What a reader sees: no markup, scripts or styles |
 | Text (`.txt`, `.md`, `.csv`, `.json`, …) | As is |
+
+*HEIC requires the optional `heic` extra.
 
 With [Google Drive](#google-drive) enabled, the same goes for files in your Drive, plus Google Docs, Sheets (every sheet) and Slides (slide by slide). See the [roadmap](#roadmap) for what is next.
 
@@ -101,6 +103,8 @@ pipx install filesonar
 filesonar setup
 ```
 
+For iPhone HEIC photos, install the optional decoder with `pipx install "filesonar[heic]"` (or `pipx inject filesonar pillow-heif` for an existing installation).
+
 `uv tool install filesonar` works too, if you use [uv](https://docs.astral.sh/uv/).
 
 `setup` asks a few questions and does the rest. Each step checks first and only changes what is missing, so it is safe to run again. Running it after `pipx upgrade filesonar` is also how an upgrade takes effect. It:
@@ -124,7 +128,7 @@ To install the latest code from GitHub instead: `pipx install git+https://github
 ```bash
 filesonar search "lease agreement for the apartment"
 filesonar status        # how much is indexed
-filesonar doctor        # checks Ollama, the models, Tesseract and Drive
+filesonar doctor        # checks Ollama, the models, Tesseract, Drive and the HEIC decoder
 ```
 
 Useful search options: `--kind pdf|document|image|text`, `--folder ~/Documents/taxes`, `--after 2024-01-01`, `--before 2024-12-31`, `--source local|drive`, `--json`.

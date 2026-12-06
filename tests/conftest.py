@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from filesonar import extract as extract_module
 from filesonar.config import config_from_dict
 from filesonar.db import Database
 from filesonar.indexer import Indexer
@@ -147,3 +148,13 @@ def write(path: Path, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     return path
+
+
+@pytest.fixture(autouse=True)
+def fresh_heic_cache():
+    """HEIC availability is cached per process; start each test without it."""
+    extract_module.heic_available.cache_clear()
+    extract_module._warn_missing_heic.cache_clear()
+    yield
+    extract_module.heic_available.cache_clear()
+    extract_module._warn_missing_heic.cache_clear()

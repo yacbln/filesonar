@@ -19,7 +19,7 @@ from .config import (
     write_private,
 )
 from .db import Database
-from .extract import tesseract_available
+from .extract import heic_available, tesseract_available
 from .indexer import Indexer
 from .models import ModelError, OllamaCaptioner, OllamaClient, OllamaEmbedder
 from .search import KINDS, SOURCES, Searcher
@@ -126,6 +126,8 @@ def cmd_doctor(cfg: Config) -> int:
             f"warning:     {name} is only {vram * 100 // size}% in GPU memory and will be "
             f"slow; free GPU memory, then run: ollama stop {name}"
         )
+    heic = "ok" if heic_available() else "missing (run: pipx inject filesonar pillow-heif)"
+    print(f"heic:        {heic}")
     print(f"tesseract:   {'ok' if tesseract_available() else 'missing (no OCR)'}")
     from . import media
 

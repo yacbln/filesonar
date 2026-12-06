@@ -18,6 +18,7 @@ import stat
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import cache
 from pathlib import Path
 
 import pymupdf
@@ -56,7 +57,18 @@ TEXT_EXTENSIONS = {
     ".htm",
     ".tex",
 }
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
+HEIF_EXTENSIONS = {".heic", ".heif"}
+IMAGE_EXTENSIONS = {
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".webp",
+    ".gif",
+    ".bmp",
+    ".tif",
+    ".tiff",
+    *HEIF_EXTENSIONS,
+}
 PDF_EXTENSIONS = {".pdf"}
 DOCX_EXTENSIONS = {".docx"}
 # ZIP-based formats read by office.py: slides, spreadsheets, OpenDocument, books.
@@ -101,6 +113,29 @@ class Extraction:
     captioned: bool = False
 
 
+@cache
+def heic_available() -> bool:
+    """Register Pillow's HEIC decoder if the optional extra is installed.
+
+    The result is cached for the life of the process, so installing the extra
+    takes effect only after a restart.
+    """
+    try:
+        import pillow_heif
+    except ImportError:
+        return False
+    pillow_heif.register_heif_opener()
+    return True
+
+
+@cache
+def _warn_missing_heic() -> None:
+    log.warning(
+        "HEIC files skipped; run: pipx inject filesonar pillow-heif, then run filesonar again "
+        "(restart filesonar watch if it is running)"
+    )
+
+
 def kind_for(path: Path) -> str | None:
     ext = path.suffix.lower()
     if ext in PDF_EXTENSIONS:
@@ -108,6 +143,9 @@ def kind_for(path: Path) -> str | None:
     if ext in DOCX_EXTENSIONS or ext in OFFICE_EXTENSIONS or ext in NOTEBOOK_EXTENSIONS:
         return "document"
     if ext in IMAGE_EXTENSIONS:
+        if ext in HEIF_EXTENSIONS and not heic_available():
+            _warn_missing_heic()
+            return None
         return "image"
     if ext in TEXT_EXTENSIONS:
         return "text"

@@ -117,7 +117,11 @@ class Extraction:
 
 @cache
 def heic_available() -> bool:
-    """Register Pillow's HEIC decoder if the optional extra is installed."""
+    """Register Pillow's HEIC decoder if the optional extra is installed.
+
+    The result is cached for the life of the process, so installing the extra
+    takes effect only after a restart.
+    """
     try:
         import pillow_heif
     except ImportError:
@@ -128,7 +132,9 @@ def heic_available() -> bool:
 
 @cache
 def _warn_missing_heic() -> None:
-    log.warning("HEIC files skipped; install filesonar[heic] (then restart filesonar watch)")
+    log.warning(
+        "HEIC files skipped; run: pipx inject filesonar pillow-heif (then restart filesonar watch)"
+    )
 
 
 def kind_for(path: Path) -> str | None:

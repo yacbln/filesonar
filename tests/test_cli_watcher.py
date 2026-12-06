@@ -247,4 +247,4 @@ def test_doctor_reports_missing_heic(config_file, monkeypatch, capsys):
     monkeypatch.setattr(cli.OllamaClient, "installed_models", lambda self: set())
     monkeypatch.setattr(cli.OllamaClient, "loaded_models", lambda self: {})
     cli.main(["-c", str(config_file), "doctor"])
-    assert "filesonar[heic]" in capsys.readouterr().out
+    assert "pipx inject filesonar pillow-heif" in capsys.readouterr().out

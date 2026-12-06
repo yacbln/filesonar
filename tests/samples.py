@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+from email.message import EmailMessage
 from pathlib import Path
 
 import pymupdf
@@ -113,4 +115,43 @@ def notebook(
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def email_message(
+    subject: str,
+    body: str,
+    sender: str = "Marta Ruiz <marta@example.org>",
+    to: str = "Sam <sam@example.org>",
+    date: str = "Tue, 02 Dec 2026 09:30:00 +0000",
+    html: str | None = None,
+    attachments: tuple[str, ...] = (),
+) -> EmailMessage:
+    msg = EmailMessage()
+    msg["Subject"], msg["From"], msg["To"], msg["Date"] = subject, sender, to, date
+    msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype="html")
+    for name in attachments:
+        msg.add_attachment(
+            b"attachment bytes", maintype="application", subtype="pdf", filename=name
+        )
+    return msg
+
+
+def eml(path: Path, **fields) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(email_message(**fields).as_bytes())
+    return path
+
+
+def mbox(path: Path, messages: list[dict]) -> Path:
+    """A mailbox file in the usual "From " format, one entry per message."""
+    parts = []
+    for fields in messages:
+        raw = email_message(**fields).as_bytes()
+        escaped = re.sub(rb"(?m)^(>*From )", rb">\1", raw)
+        parts.append(b"From MAILER-DAEMON Tue Dec  2 09:30:00 2026\n" + escaped + b"\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"".join(parts))
     return path

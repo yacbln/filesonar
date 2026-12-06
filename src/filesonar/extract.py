@@ -25,7 +25,7 @@ import pytesseract
 from docx import Document
 from PIL import ExifTags, Image, ImageFile, ImageOps, UnidentifiedImageError
 
-from . import media, office
+from . import mail, media, office
 from .config import IndexConfig, MediaConfig
 from .models import VIDEO_PROMPT, Captioner, ModelError
 from .office import html_to_text
@@ -62,6 +62,7 @@ DOCX_EXTENSIONS = {".docx"}
 # ZIP-based formats read by office.py: slides, spreadsheets, OpenDocument, books.
 OFFICE_EXTENSIONS = {".pptx", ".pptm", ".xlsx", ".xlsm", ".odt", ".ods", ".odp", ".epub"}
 NOTEBOOK_EXTENSIONS = {".ipynb"}
+EMAIL_EXTENSIONS = {".eml", ".mbox"}
 HTML_EXTENSIONS = {".html", ".htm", ".xhtml"}
 
 SUPPORTED_EXTENSIONS = (
@@ -71,6 +72,7 @@ SUPPORTED_EXTENSIONS = (
     | DOCX_EXTENSIONS
     | OFFICE_EXTENSIONS
     | NOTEBOOK_EXTENSIONS
+    | EMAIL_EXTENSIONS
     | media.AUDIO_EXTENSIONS
     | media.VIDEO_EXTENSIONS
 )
@@ -105,7 +107,12 @@ def kind_for(path: Path) -> str | None:
     ext = path.suffix.lower()
     if ext in PDF_EXTENSIONS:
         return "pdf"
-    if ext in DOCX_EXTENSIONS or ext in OFFICE_EXTENSIONS or ext in NOTEBOOK_EXTENSIONS:
+    if (
+        ext in DOCX_EXTENSIONS
+        or ext in OFFICE_EXTENSIONS
+        or ext in NOTEBOOK_EXTENSIONS
+        or ext in EMAIL_EXTENSIONS
+    ):
         return "document"
     if ext in IMAGE_EXTENSIONS:
         return "image"
@@ -282,6 +289,34 @@ def extract_ipynb(path: Path, data: bytes, cfg: IndexConfig) -> Extraction:
         language=language if isinstance(language, str) else None,
         cells=str(len(notebook["cells"])) if notebook["cells"] else None,
     )
+    if details:
+        segments.append(Segment(details, source="metadata"))
+    return Extraction(kind="document", segments=segments, details=details)
+
+
+# -- saved e-mail ----------------------------------------------------------
+
+
+def extract_email(path: Path, data: bytes, cfg: IndexConfig) -> Extraction:
+    is_mbox = path.suffix.lower() == ".mbox"
+    mails = mail.parse_mbox(data) if is_mbox else [mail.parse_eml(data)]
+    segments: list[Segment] = []
+    if not is_mbox:
+        message = mails[0]
+        if body := _clean(message.body):
+            segments.append(Segment(body))
+        if summary := message.summary():
+            segments.append(Segment(summary, source="metadata"))
+        details = join_details(subject=message.subject, sender=message.sender, date=message.date)
+        return Extraction(kind="document", segments=segments, details=details)
+
+    # In a mailbox the "page" is the message number, so a result points to the message.
+    # Each message carries its own header lines as text, so the per-file chunk limit
+    # applies to the whole mailbox and not only to the message bodies.
+    for number, message in enumerate(mails, 1):
+        if text := _clean("\n".join((message.summary(), message.body))):
+            segments.append(Segment(text, page=number))
+    details = join_details(messages=str(len(mails)))
     if details:
         segments.append(Segment(details, source="metadata"))
     return Extraction(kind="document", segments=segments, details=details)
@@ -604,13 +639,15 @@ def extract(
                 return extract_office(path, data, cfg)
             if ext in NOTEBOOK_EXTENSIONS:
                 return extract_ipynb(path, data, cfg)
+            if ext in EMAIL_EXTENSIONS:
+                return extract_email(path, data, cfg)
             return extract_docx(path, data, cfg)
         if kind == "image":
             return extract_image(path, data, cfg, captioner)
         return extract_text(path, data, cfg)
     except ExtractionError:
         raise
-    except office.OfficeError as exc:
+    except (office.OfficeError, mail.MailError) as exc:
         raise ExtractionError(str(exc)) from exc
     except Exception as exc:
         # Third-party parsers raise many exception types on corrupt input.

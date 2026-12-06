@@ -275,9 +275,9 @@ def build_server(
             str | None,
             Field(
                 description=f"Only this kind of file: one of {', '.join(KINDS)}. "
-                "'document' covers Word, slides, spreadsheets and e-books; 'text' covers "
-                "plain text, notes, CSV and web pages; 'audio' covers music, voice notes "
-                "and recordings."
+                "'document' covers Word, slides, spreadsheets, e-books and saved e-mail; "
+                "'text' covers plain text, notes, CSV and web pages; 'audio' covers music, "
+                "voice notes and recordings."
             ),
         ] = None,
         folder: Annotated[

@@ -1,7 +1,17 @@
 import pytest
 from conftest import FakeCaptioner, needs_tesseract
 from PIL import ExifTags, Image
-from samples import docx, encrypted_pdf, notebook, photo, scanned_pdf, text_image, text_pdf
+from samples import (
+    docx,
+    eml,
+    encrypted_pdf,
+    mbox,
+    notebook,
+    photo,
+    scanned_pdf,
+    text_image,
+    text_pdf,
+)
 
 from filesonar.config import IndexConfig
 from filesonar.extract import ExtractionError, extract, kind_for
@@ -23,6 +33,8 @@ def full_text(extraction):
         ("a.PDF", "pdf"),
         ("b.docx", "document"),
         ("nb.ipynb", "document"),
+        ("mail.EML", "document"),
+        ("box.mbox", "document"),
         ("c.JPeG", "image"),
         ("d.md", "text"),
         ("e.exe", None),
@@ -370,3 +382,100 @@ def test_ipynb_found_by_markdown_and_code_words(home, indexer, db, embedder):
     code_hits = searcher.search("estimate_meltwater_flux")
     assert md_hits and md_hits[0].path.endswith("climate.ipynb")
     assert code_hits and code_hits[0].path.endswith("climate.ipynb")
+
+
+def test_eml_keeps_headers_body_and_attachment_names(tmp_path):
+    p = eml(
+        tmp_path / "invoice.eml",
+        subject="Invoice 4471 for the greenhouse",
+        body="Please pay the attached invoice before the harvest.",
+        attachments=("invoice-4471.pdf",),
+    )
+    out = extract(p, IX)
+    assert out.kind == "document"
+    assert "Please pay the attached invoice" in full_text(out)
+    meta = "\n".join(s.text for s in out.segments if s.source == "metadata")
+    assert "Subject: Invoice 4471 for the greenhouse" in meta
+    assert "From: Marta Ruiz <marta@example.org>" in meta
+    assert "To: Sam <sam@example.org>" in meta
+    assert "Date: 2026-12-02" in meta
+    assert "Attachments: invoice-4471.pdf" in meta
+    assert all(s.page is None for s in out.segments)
+    assert out.details and "subject: Invoice 4471" in out.details
+
+
+def test_eml_html_only_message_is_read_as_text(tmp_path):
+    p = tmp_path / "newsletter.eml"
+    p.write_bytes(
+        b"Subject: Seed catalogue\nFrom: shop@example.org\nContent-Type: text/html\n\n"
+        b"<html><style>p{color:red}</style><body><p>Heirloom tomato seeds</p>"
+        b'<img src="http://tracker.example/pixel.gif"></body></html>'
+    )
+    text = full_text(extract(p, IX))
+    assert "Heirloom tomato seeds" in text
+    assert "tracker.example" not in text and "color:red" not in text
+
+
+def test_mbox_has_one_section_per_message(tmp_path):
+    p = mbox(
+        tmp_path / "inbox.mbox",
+        [
+            {"subject": "Ferry tickets", "body": "The ferry to Oran leaves at nine."},
+            {"subject": "Boiler service", "body": "The engineer visits on Thursday."},
+            {"subject": "Book club", "body": "From now on we meet in the library."},
+        ],
+    )
+    out = extract(p, IX)
+    pages = {s.page: s.text for s in out.segments if s.source == "text"}
+    assert set(pages) == {1, 2, 3}
+    # Each message keeps its own headers and body together, under its own page.
+    assert "Subject: Ferry tickets" in pages[1] and "ferry to Oran" in pages[1]
+    assert "Subject: Boiler service" in pages[2] and "engineer visits" in pages[2]
+    # A body line that starts with "From " is escaped in the file and restored here.
+    assert "\nFrom now on we meet" in pages[3]
+    # One file-level metadata segment, so the per-file chunk limit covers the mailbox.
+    assert [s.text for s in out.segments if s.source == "metadata"] == ["messages: 3"]
+    assert out.details == "messages: 3"
+
+
+@pytest.mark.parametrize(
+    "name, data, message",
+    [
+        ("noise.eml", bytes(range(256)) * 4, "no headers"),
+        ("notes.eml", b"just a few words, no headers at all\n", "no headers"),
+        ("plain.mbox", b"Subject: not an mbox\n\nbody\n", "'From ' line"),
+        ("empty.mbox", b"From nobody Tue Dec  2 09:30:00 2026\nnot a message\n", "no e-mail"),
+    ],
+)
+def test_corrupt_email_is_an_error_not_a_crash(tmp_path, name, data, message):
+    p = tmp_path / name
+    p.write_bytes(data)
+    with pytest.raises(ExtractionError, match=message):
+        extract(p, IX)
+
+
+def test_email_found_by_subject_and_by_body_word(home, indexer, db, embedder):
+    from filesonar.search import Searcher
+
+    eml(
+        home / "mail/boiler.eml",
+        subject="Quarterly boiler inspection",
+        body="The technician found a worn pressure valve in the cellar.",
+    )
+    mbox(
+        home / "mail/archive.mbox",
+        [
+            {"subject": "Ferry tickets", "body": "The ferry to Oran leaves at nine."},
+            {"subject": "Orchard pruning", "body": "Prune the quince trees before frost."},
+            {"subject": "Library card", "body": "Your card renews in March."},
+        ],
+    )
+    assert indexer.run().added == 2
+    searcher = Searcher(db, embedder)
+    by_subject = searcher.search("quarterly boiler inspection")
+    by_body = searcher.search("worn pressure valve")
+    assert by_subject and by_subject[0].path.endswith("boiler.eml")
+    assert by_body and by_body[0].path.endswith("boiler.eml")
+    quince = searcher.search("prune the quince trees")
+    assert quince and quince[0].path.endswith("archive.mbox")
+    assert quince[0].page == 2

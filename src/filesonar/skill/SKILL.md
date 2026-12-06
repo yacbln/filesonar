@@ -40,7 +40,8 @@ names say nothing about their content (`IMG_2041.jpg`, `scan0003.pdf`).
 
 1. Call `search_files` with the user's description in plain words. Add filters only when
    the user gave them: `kind` (`pdf`, `document`, `image`, `text`, `audio`, `video`;
-   `document` covers Word files, slides, spreadsheets and e-books), `folder`,
+   `document` covers Word files, slides, spreadsheets, e-books and saved e-mail; for an
+   `.mbox` mailbox a result's `page` is the message number), `folder`,
    `modified_after` / `modified_before` (`YYYY-MM-DD`).
    Use `source: "drive"` or `"local"` only if the user says where the file is.
 2. Show the top 3 results: file name, folder, date, and in a few words why it matched

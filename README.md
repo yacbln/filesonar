@@ -40,6 +40,7 @@ Optionally, it can also index your [Google Drive](#google-drive) and hand out a 
 | Excel (`.xlsx`), LibreOffice Calc (`.ods`) | Every sheet, row by row, with the sheet name |
 | E-books (`.epub`) | Chapters in reading order, title and author |
 | Jupyter notebooks (`.ipynb`) | Markdown and code cells in order (plus short text outputs; image and oversized outputs are skipped) |
+| Saved e-mail (`.eml`, `.mbox`) | Subject, sender, recipients, date, attachment names and the message text (HTML mail is read as text; nothing is downloaded); each message of a mailbox is its own section, so results point to the right one. Only the beginning of a long mailbox is indexed, and a mailbox larger than `max_file_size_mb` is skipped |
 | Videos (`.mp4`, `.mov`, `.mkv`, `.webm`, …) | What is said (speech recognition on this computer, with time marks), what it sounds like, what is shown (a few frames described by the vision model), duration, resolution and recording date |
 | Audio (`.mp3`, `.m4a`, `.wav`, `.ogg`/`.opus` voice notes, …) | What is said, and what it sounds like (rain, applause, a dog barking, piano: 527 everyday sounds, recognised on this computer); music is also found by its title, artist and album rather than by misheard "lyrics" |
 | Images (`.jpg`, `.png`, `.webp`, `.gif`, `.bmp`, `.tiff`) | A local vision model describes what the picture shows; OCR reads any text (receipts, screenshots, slides); date and camera from EXIF |

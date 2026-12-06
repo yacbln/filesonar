@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows
 
 ### Added
 
+- iPhone HEIC photos can be indexed with the optional `filesonar[heic]` extra.
+
 - Jupyter notebooks (`.ipynb`) are now extracted and indexed: markdown and code cells are kept in order (along with short text outputs), while image and oversized outputs are skipped.
 
 ### Fixed

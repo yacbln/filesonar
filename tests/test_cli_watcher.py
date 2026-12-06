@@ -127,7 +127,7 @@ def _running_watcher(indexer, **kwargs):
 def test_watcher_polls_drive_and_runs_full_scan(indexer):
     drive = _FakeDrive(indexer)
     with _running_watcher(indexer, drive=drive, full_scan_hours=3 / 3600, drive_poll_minutes=0.01):
-        _wait(lambda: True in drive.calls, timeout=5)
+        _wait(lambda: True in drive.calls)
     assert drive.calls[0] is False
     assert True in drive.calls
 

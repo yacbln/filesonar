@@ -35,6 +35,10 @@ def text_image(path: Path, lines: list[str], size=(1200, 500)) -> Path:
 
 
 def photo(path: Path, exif: dict | None = None) -> Path:
+    if path.suffix.lower() == ".heic":
+        import pytest
+
+        pytest.importorskip("pillow_heif").register_heif_opener()
     image = Image.new("RGB", (640, 480), (200, 30, 30))
     ImageDraw.Draw(image).ellipse((200, 150, 440, 330), fill=(20, 20, 200))
     path.parent.mkdir(parents=True, exist_ok=True)

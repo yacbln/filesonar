@@ -479,3 +479,45 @@ def test_email_found_by_subject_and_by_body_word(home, indexer, db, embedder):
     quince = searcher.search("prune the quince trees")
     assert quince and quince[0].path.endswith("archive.mbox")
     assert quince[0].page == 2
+
+
+def test_heic_caption_and_exif(tmp_path, monkeypatch):
+    p = photo(tmp_path / "phone.heic", {ExifTags.Base.DateTime: "2024:05:06 12:34:56"})
+    import pillow_heif
+
+    registrations = []
+    register = pillow_heif.register_heif_opener
+
+    def record_registration():
+        registrations.append(True)
+        register()
+
+    monkeypatch.setattr(pillow_heif, "register_heif_opener", record_registration)
+    cap = FakeCaptioner("a phone photo")
+    assert kind_for(p) == "image"
+    out = extract(p, IndexConfig(ocr=False), cap)
+    assert registrations == [True]
+    assert out.captioned and cap.calls == 1
+    assert "a phone photo" in full_text(out)
+    assert "2024-05-06" in out.details
+
+
+def test_heic_missing_decoder_is_skipped(home, indexer, db, monkeypatch, caplog):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "pillow_heif", None)
+    paths = [home / "one.HEIC", home / "two.heic"]
+    for path in paths:
+        path.touch()
+    assert indexer.run().failed == 0
+    assert indexer.update_paths(paths).failed == 0
+    assert db.all_paths() == []
+    assert caplog.messages.count("HEIC files skipped; install filesonar[heic]") == 1
+
+
+def test_corrupt_heic_is_unreadable(tmp_path):
+    pytest.importorskip("pillow_heif")
+    p = tmp_path / "broken.heic"
+    p.write_bytes(b"not a photo")
+    with pytest.raises(ExtractionError, match="unreadable image"):
+        extract(p, IX)

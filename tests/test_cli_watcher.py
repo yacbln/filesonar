@@ -238,3 +238,13 @@ def test_search_output_on_a_terminal_is_colored_and_wrapped(monkeypatch):
     assert all(len(line) < 60 and (not line or line.startswith("   ")) for line in plain)
     monkeypatch.setenv("NO_COLOR", "1")
     assert "\033[" not in cli.format_hits(_hits(), _Out(tty=True))
+
+
+def test_doctor_reports_missing_heic(config_file, monkeypatch, capsys):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "pillow_heif", None)
+    monkeypatch.setattr(cli.OllamaClient, "installed_models", lambda self: set())
+    monkeypatch.setattr(cli.OllamaClient, "loaded_models", lambda self: {})
+    cli.main(["-c", str(config_file), "doctor"])
+    assert "filesonar[heic]" in capsys.readouterr().out

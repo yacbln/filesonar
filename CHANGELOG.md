@@ -9,6 +9,7 @@ All notable changes are listed here. The format follows
 ### Added
 
 - Saved e-mail (`.eml` and `.mbox`) is now indexed: subject, sender, recipients, date, attachment names and the message text, with HTML mail read as text and nothing downloaded. Each message in a mailbox is its own section, so a result points to the right message. A damaged file is reported as an error.
+- iPhone HEIC photos can be indexed with the optional `filesonar[heic]` extra.
 - Jupyter notebooks (`.ipynb`) are now extracted and indexed: markdown and code cells are kept in order (along with short text outputs), while image and oversized outputs are skipped.
 
 ### Fixed

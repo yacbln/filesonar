@@ -15,6 +15,7 @@ All notable changes are listed here. The format follows
 ### Fixed
 
 - A long `.mbox` mailbox is now read only until the index has its `max_chunks_per_file` chunks, instead of parsing every message and discarding most of them. The `messages` detail then reads e.g. `messages: 120+`.
+- Reading a `.mbox` mailbox no longer makes a second copy of the whole file in memory before the first message: the file is now cut into messages one at a time.
 - `filesonar watch` no longer holds about 2 GB of memory while idle. The speech and
   sound models no longer keep onnxruntime's memory arena, and they are unloaded after
   5 minutes without use and loaded again when the next audio or video file comes in.

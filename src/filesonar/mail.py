@@ -131,6 +131,16 @@ def parse_eml(data: bytes) -> Mail:
     return mail
 
 
+def _mbox_pieces(data: bytes) -> Iterator[bytes]:
+    """The text after each "From " line up to the next one, copied one piece at a time."""
+    matches = _MBOX_SEPARATOR.finditer(data)
+    current = next(matches, None)
+    while current:
+        following = next(matches, None)
+        yield data[current.end() : following.start() if following else len(data)]
+        current = following
+
+
 def iter_mbox(data: bytes) -> Iterator[Mail]:
     """The messages of a mailbox, in file order, read one at a time.
 
@@ -140,8 +150,7 @@ def iter_mbox(data: bytes) -> Iterator[Mail]:
     if not data.startswith(b"From "):
         raise MailError("not an mbox file (it does not start with a 'From ' line)")
     count = 0
-    # The text before the first "From " line is empty, so the first piece is skipped.
-    for chunk in _MBOX_SEPARATOR.split(data)[1:]:
+    for chunk in _mbox_pieces(data):
         try:
             mail = _parse(_MBOX_ESCAPED.sub(rb"\1", chunk))
         except Exception as exc:  # one damaged message must not cost the whole mailbox

@@ -64,6 +64,16 @@ def test_a_mailbox_is_parsed_one_message_at_a_time(tmp_path, monkeypatch):
     assert len(mail.parse_mbox(p.read_bytes())) == 50
 
 
+def test_a_mailbox_is_split_at_its_from_lines():
+    data = (
+        b"From a@x Mon Jan  1 00:00:00 2024\nS: 1\n\nbody\n>From not a separator\n"
+        b"From b@x Tue\nS: 2\n\nlast"
+    )
+    pieces = list(mail._mbox_pieces(data))
+    assert pieces == [b"S: 1\n\nbody\n>From not a separator\n", b"S: 2\n\nlast"]
+    assert pieces == mail._MBOX_SEPARATOR.split(data)[1:]
+
+
 def test_a_long_body_is_cut_at_the_limit(monkeypatch):
     monkeypatch.setattr(mail, "MAX_BODY_CHARS", 10)
     parsed = mail.parse_eml(email_message("long", "x" * 100).as_bytes())

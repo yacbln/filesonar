@@ -523,3 +523,42 @@ def test_sound_model_with_a_wrong_checksum_is_refused(tmp_path, monkeypatch):
     with pytest.raises(m.MediaError, match="checksum"):
         tagger.download()
     assert not list((tmp_path / "sounds-ast").iterdir())  # nothing half-written is kept
+
+# -- failure cases: no ffmpeg needed; the ffprobe output and subprocess errors are faked ---
+
+
+def test_probe_rejects_output_that_is_not_json(monkeypatch):
+    monkeypatch.setattr(media, "_run", lambda *a, **k: b"not json at all")
+    with pytest.raises(media.MediaError, match="unreadable"):
+        media.probe(0)
+
+
+def test_probe_treats_duration_na_as_zero(monkeypatch):
+    fake = b'{"format": {"duration": "N/A"}, "streams": []}'
+    monkeypatch.setattr(media, "_run", lambda *a, **k: fake)
+    assert media.probe(0).duration == 0.0
+
+
+@pytest.mark.parametrize("created", ["1970-01-01T00:00:00Z", "2024"])
+def test_probe_drops_unusable_creation_dates(monkeypatch, created):
+    fake = ('{"format": {"tags": {"creation_time": "%s"}}, "streams": []}' % created).encode()
+    monkeypatch.setattr(media, "_run", lambda *a, **k: fake)
+    assert media.probe(0).created is None
+
+
+def test_run_reports_a_timeout_as_media_error(monkeypatch):
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd=args[0], timeout=kwargs["timeout"])
+
+    monkeypatch.setattr(media.subprocess, "run", timeout)
+    with pytest.raises(media.MediaError, match="took longer than"):
+        media._run(["ffprobe", "-version"], 0, timeout=5)
+
+
+def test_run_reports_a_missing_program_as_media_error(monkeypatch):
+    def missing(*args, **kwargs):
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(media.subprocess, "run", missing)
+    with pytest.raises(media.MediaError, match="cannot run"):
+        media._run(["ffprobe", "-version"], 0, timeout=5)

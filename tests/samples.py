@@ -159,3 +159,35 @@ def mbox(path: Path, messages: list[dict]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"".join(parts))
     return path
+
+
+def rtf(path: Path, paragraphs: list[str]) -> Path:
+    def _encode(text: str) -> str:
+        parts: list[str] = []
+        for ch in text:
+            if ch in "\\{}":
+                parts.append("\\" + ch)
+            elif ord(ch) < 128:
+                parts.append(ch)
+            else:
+                try:
+                    b = ch.encode("cp1252")
+                    parts.append(f"\\'{b[0]:02x}")
+                except UnicodeEncodeError:
+                    code = ord(ch)
+                    if code > 32767:
+                        code -= 65536
+                    parts.append(f"\\u{code}?")
+        return "".join(parts)
+
+    body = "\\par\n".join(_encode(p) for p in paragraphs)
+    doc = (
+        "{\\rtf1\\ansi\\ansicpg1252\\deff0"
+        "{\\fonttbl{\\f0 Helvetica;}}"
+        "{\\colortbl;\\red0\\green0\\blue0;}"
+        "{\\*\\generator filesonar-test;}"
+        f"{body}}}"
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(doc.encode("ascii"))
+    return path

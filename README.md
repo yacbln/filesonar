@@ -36,6 +36,7 @@ Optionally, it can also index your [Google Drive](#google-drive) and hand out a 
 |---|---|
 | PDF | Text per page; pages that are scans are read with OCR |
 | Word (`.docx`), LibreOffice Writer (`.odt`) | Paragraphs, tables, title and author |
+| Rich Text (`.rtf`) | Paragraphs and accented text; formatting, fonts and embedded pictures are ignored |
 | PowerPoint (`.pptx`), LibreOffice Impress (`.odp`) | Text of each slide, with speaker notes; results point to the slide |
 | Excel (`.xlsx`), LibreOffice Calc (`.ods`) | Every sheet, row by row, with the sheet name |
 | E-books (`.epub`) | Chapters in reading order, title and author |

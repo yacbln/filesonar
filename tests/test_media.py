@@ -2,6 +2,7 @@
 speech recognition is replaced by a stand-in, since the real model is an optional
 extra. tests/test_integration.py runs the real one when it is installed."""
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -524,6 +525,7 @@ def test_sound_model_with_a_wrong_checksum_is_refused(tmp_path, monkeypatch):
         tagger.download()
     assert not list((tmp_path / "sounds-ast").iterdir())  # nothing half-written is kept
 
+
 # -- failure cases: no ffmpeg needed; the ffprobe output and subprocess errors are faked ---
 
 
@@ -541,7 +543,7 @@ def test_probe_treats_duration_na_as_zero(monkeypatch):
 
 @pytest.mark.parametrize("created", ["1970-01-01T00:00:00Z", "2024"])
 def test_probe_drops_unusable_creation_dates(monkeypatch, created):
-    fake = ('{"format": {"tags": {"creation_time": "%s"}}, "streams": []}' % created).encode()
+    fake = json.dumps({"format": {"tags": {"creation_time": created}}, "streams": []}).encode()
     monkeypatch.setattr(media, "_run", lambda *a, **k: fake)
     assert media.probe(0).created is None
 

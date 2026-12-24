@@ -8,6 +8,7 @@ from samples import (
     mbox,
     notebook,
     photo,
+    rtf,
     scanned_pdf,
     text_image,
     text_pdf,
@@ -35,6 +36,7 @@ def full_text(extraction):
         ("nb.ipynb", "document"),
         ("mail.EML", "document"),
         ("box.mbox", "document"),
+        ("note.RTF", "document"),
         ("c.JPeG", "image"),
         ("d.md", "text"),
         ("e.exe", None),
@@ -130,7 +132,7 @@ def test_encrypted_pdf_is_not_read(tmp_path):
 
 
 def test_corrupt_files_raise_extraction_error(tmp_path):
-    for name in ("broken.pdf", "broken.docx", "broken.png", "broken.ipynb"):
+    for name in ("broken.pdf", "broken.docx", "broken.png", "broken.ipynb"), "broken.rtf":
         p = tmp_path / name
         p.write_bytes(b"this is not really a " + name.encode())
         with pytest.raises(ExtractionError):
@@ -561,3 +563,17 @@ def test_corrupt_heic_is_unreadable(tmp_path):
     p.write_bytes(data[: int.from_bytes(data[:4], "big")])
     with pytest.raises(ExtractionError, match="unreadable image"):
         extract(p, IX)
+
+
+def test_rtf_extracts_accents_and_skips_control_groups(tmp_path):
+    p = rtf(
+        tmp_path / "memo.rtf",
+        ["Résumé for café renovation", "Budget approved — 4,500 €"],
+    )
+    out = extract(p, IX)
+    text = full_text(out)
+    assert out.kind == "document"
+    assert "Résumé for café renovation" in text
+    assert "café" in text
+    assert "Helvetica" not in text
+    assert "filesonar-test" not in text

@@ -27,6 +27,7 @@ from docx import Document
 from PIL import ExifTags, Image, ImageFile, ImageOps, UnidentifiedImageError
 
 from . import mail, media, office
+from filesonar._rtf import parse_rtf
 from .chunking import chunk_text
 from .config import IndexConfig, MediaConfig
 from .models import VIDEO_PROMPT, Captioner, ModelError
@@ -76,6 +77,7 @@ DOCX_EXTENSIONS = {".docx"}
 OFFICE_EXTENSIONS = {".pptx", ".pptm", ".xlsx", ".xlsm", ".odt", ".ods", ".odp", ".epub"}
 NOTEBOOK_EXTENSIONS = {".ipynb"}
 EMAIL_EXTENSIONS = {".eml", ".mbox"}
+RTF_EXTENSIONS = {".rtf"}
 HTML_EXTENSIONS = {".html", ".htm", ".xhtml"}
 
 SUPPORTED_EXTENSIONS = (
@@ -86,6 +88,7 @@ SUPPORTED_EXTENSIONS = (
     | OFFICE_EXTENSIONS
     | NOTEBOOK_EXTENSIONS
     | EMAIL_EXTENSIONS
+    | RTF_EXTENSIONS
     | media.AUDIO_EXTENSIONS
     | media.VIDEO_EXTENSIONS
 )
@@ -148,6 +151,7 @@ def kind_for(path: Path) -> str | None:
         or ext in OFFICE_EXTENSIONS
         or ext in NOTEBOOK_EXTENSIONS
         or ext in EMAIL_EXTENSIONS
+        or ext in RTF_EXTENSIONS
     ):
         return "document"
     if ext in IMAGE_EXTENSIONS:
@@ -691,6 +695,8 @@ def extract(
                 return extract_ipynb(path, data, cfg)
             if ext in EMAIL_EXTENSIONS:
                 return extract_email(path, data, cfg)
+            if ext in RTF_EXTENSIONS:
+                return extract_rtf(path, data)
             return extract_docx(path, data, cfg)
         if kind == "image":
             return extract_image(path, data, cfg, captioner)
@@ -702,3 +708,10 @@ def extract(
     except Exception as exc:
         # Third-party parsers raise many exception types on corrupt input.
         raise ExtractionError(f"{type(exc).__name__}: {exc}") from exc
+def extract_rtf(path: Path, data: bytes) -> Extraction:
+    try:
+        text = parse_rtf(path.name, data)
+    except ValueError as exc:
+        raise ExtractionError(str(exc)) from exc
+    cleaned = _clean(text)
+    return Extraction(kind="document", segments=[Segment(cleaned)] if cleaned else [])
